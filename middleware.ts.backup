@@ -1,0 +1,38 @@
+import { auth } from "@/auth";
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+
+export async function middleware(request: NextRequest) {
+    const session = await auth();
+    const { pathname } = request.nextUrl;
+
+    // Protected routes
+    const protectedRoutes = ["/checkout", "/orders", "/profile"];
+    const adminRoutes = ["/admin"];
+
+    if (protectedRoutes.some((route) => pathname.startsWith(route))) {
+        if (!session) {
+            const loginUrl = new URL("/login", request.url);
+            loginUrl.searchParams.set("callbackUrl", pathname);
+            return NextResponse.redirect(loginUrl);
+        }
+    }
+
+    if (adminRoutes.some((route) => pathname.startsWith(route))) {
+        if (!session) {
+            const loginUrl = new URL("/login", request.url);
+            loginUrl.searchParams.set("callbackUrl", pathname);
+            return NextResponse.redirect(loginUrl);
+        }
+
+        if ((session.user as any).role !== "admin" && (session.user as any).role !== "ADMIN") {
+            return NextResponse.redirect(new URL("/", request.url));
+        }
+    }
+
+    return NextResponse.next();
+}
+
+export const config = {
+    matcher: ["/checkout/:path*", "/orders/:path*", "/profile/:path*", "/admin/:path*"],
+};
